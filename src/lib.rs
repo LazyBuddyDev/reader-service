@@ -7,6 +7,8 @@ pub mod parse;
 use model::*;
 use serde_json::{Value, json};
 use std::{
+    cmp::Reverse,
+    collections::HashMap,
     fs,
     path::PathBuf,
     sync::{
@@ -15,6 +17,17 @@ use std::{
         mpsc,
     },
 };
+
+fn title_filter(args: &Value) -> Result<String> {
+    match args.get("query") {
+        None => Ok(String::new()),
+        Some(query) => query
+            .as_str()
+            .filter(|text| text.chars().count() <= 200)
+            .map(|text| text.trim().to_lowercase())
+            .ok_or("invalid_arguments"),
+    }
+}
 
 pub struct Engine {
     root: PathBuf,
@@ -420,37 +433,68 @@ impl Engine {
                 Ok(json!({}))
             }
             "health" => Ok(
-                json!({"service":"reader","api_version":1,"sources":["fanqie","qimao","midu","shuqi_app"],"source_channels":{"fanqie":"app","qimao":"app","midu":"app","shuqi_app":"app"},"capabilities":["local_import","chapters","progress","chapter_search","online_search","online_details","online_shelf","online_body","shelf_membership","browsing_history"]}),
+                json!({"service":"reader","api_version":1,"sources":["fanqie","qimao","midu","shuqi_app"],"source_channels":{"fanqie":"app","qimao":"app","midu":"app","shuqi_app":"app"},"capabilities":["local_import","chapters","progress","chapter_search","online_search","online_details","online_shelf","online_body","shelf_membership","browsing_history","library_paging"]}),
             ),
+            "library.lookup" => {
+                let source = string(&args, "source")?;
+                let id = string(&args, "book_id")?;
+                let entry = self
+                    .library
+                    .entries
+                    .iter()
+                    .find(|e| e.in_shelf && e.source.kind == source && e.source.id == id);
+                Ok(json!({"entry":entry}))
+            }
             "library.list" => {
                 let start = args["start"].as_u64().unwrap_or(0) as usize;
                 let limit = args["limit"].as_u64().unwrap_or(100).min(100) as usize;
-                Ok(
-                    json!({"entries":self.library.entries.iter().filter(|e|e.in_shelf).skip(start).take(limit).collect::<Vec<_>>(),"total":self.library.entries.iter().filter(|e|e.in_shelf).count(),"last_book":self.library.last_book}),
-                )
+                let query = title_filter(&args)?;
+                let mut entries: Vec<_> = self
+                    .library
+                    .entries
+                    .iter()
+                    .filter(|e| {
+                        e.in_shelf && (query.is_empty() || e.title.to_lowercase().contains(&query))
+                    })
+                    .collect();
+                entries.sort_by_key(|e| Reverse(e.updated_ms));
+                let total = entries.len();
+                let page: Vec<_> = entries.into_iter().skip(start).take(limit).collect();
+                Ok(json!({"entries":page,"total":total,"last_book":self.library.last_book}))
             }
             "history.list" => {
                 let start = args["start"].as_u64().unwrap_or(0) as usize;
                 let limit = args["limit"].as_u64().unwrap_or(100).min(100) as usize;
-                let entries: Vec<_> = self
+                let query = title_filter(&args)?;
+                let books: HashMap<_, _> = self
+                    .library
+                    .entries
+                    .iter()
+                    .map(|e| (e.id.as_str(), e))
+                    .collect();
+                let matching: Vec<_> = self
                     .library
                     .history
                     .iter()
+                    .filter_map(|visit| {
+                        books
+                            .get(visit.book_id.as_str())
+                            .map(|entry| (visit, *entry))
+                    })
+                    .filter(|(_, e)| query.is_empty() || e.title.to_lowercase().contains(&query))
+                    .collect();
+                let total = matching.len();
+                let entries: Vec<_> = matching
+                    .into_iter()
                     .skip(start)
                     .take(limit)
-                    .map(|v| {
-                        let mut entry = json!(
-                            self.library
-                                .entries
-                                .iter()
-                                .find(|e| e.id == v.book_id)
-                                .unwrap()
-                        );
+                    .map(|(v, book)| {
+                        let mut entry = json!(book);
                         entry["visited_ms"] = json!(v.visited_ms);
                         entry
                     })
                     .collect();
-                Ok(json!({"entries":entries,"total":self.library.history.len()}))
+                Ok(json!({"entries":entries,"total":total}))
             }
             "library.import" => {
                 if let Some(job) = &self.job {

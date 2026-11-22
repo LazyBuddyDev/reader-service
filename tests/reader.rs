@@ -310,6 +310,50 @@ fn history_orders_deduplicates_trims_and_preserves_books() {
 }
 
 #[test]
+fn collection_filter_and_lookup_cover_books_outside_the_current_page() {
+    let fixture = Fixture::new();
+    for (name, body) in [
+        ("Alpha.txt", "甲"),
+        ("Beta.txt", "乙"),
+        ("Almanac.txt", "丙"),
+    ] {
+        fs::write(fixture.0.join(name), body).unwrap();
+    }
+    let mut engine = Engine::open(fixture.0.join("data")).unwrap();
+    let alpha = fixture.import(&mut engine, "Alpha.txt")["book"].clone();
+    let beta = fixture.import(&mut engine, "Beta.txt")["book"].clone();
+    let almanac = fixture.import(&mut engine, "Almanac.txt")["book"].clone();
+    for book in [&alpha, &beta, &almanac] {
+        engine
+            .call("book.open", json!({"book_id":book["id"]}))
+            .unwrap();
+    }
+    let args = json!({"start":1,"limit":1,"query":" AL "});
+    let shelf = engine.call("library.list", args.clone()).unwrap();
+    assert_eq!(shelf["total"], 2);
+    assert_eq!(shelf["entries"].as_array().unwrap().len(), 1);
+    let history = engine.call("history.list", args).unwrap();
+    assert_eq!(history["total"], 2);
+    assert_eq!(history["entries"][0]["id"], alpha["id"]);
+    assert!(history["entries"][0]["visited_ms"].is_number());
+    assert!(engine.call("history.list", json!({"query":0})).is_err());
+    let lookup = json!({"source":"local","book_id":almanac["source"]["id"]});
+    assert_eq!(
+        engine.call("library.lookup", lookup.clone()).unwrap()["entry"]["id"],
+        almanac["id"]
+    );
+    engine
+        .call(
+            "library.favorite",
+            json!({"book_id":almanac["id"],"in_shelf":false}),
+        )
+        .unwrap();
+    assert!(engine.call("library.lookup", lookup).unwrap()["entry"].is_null());
+    assert_eq!(engine.call("library.list", json!({})).unwrap()["total"], 2);
+    assert_eq!(engine.call("history.list", json!({})).unwrap()["total"], 3);
+}
+
+#[test]
 fn old_positions_seed_history_once_without_reappearing_after_trimming() {
     let fixture = Fixture::new();
     let data = fixture.0.join("data");

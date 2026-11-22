@@ -26,7 +26,8 @@ API v1，JSON Lines私有持久会话。请求`{version:1,id:"...",method:"...",
 | 方法 | 参数与结果 |
 | --- | --- |
 | `health` | `{}` → service、api_version、当前能力列表及`sources:["fanqie","qimao"]`、`source_channels:{fanqie:"app",qimao:"app"}` |
-| `library.list` | `{start?:0,limit?:100}` → `{entries,total,last_book}`；仅返回在书架中的条目，过滤后分页，limit最多100 |
+| `library.list` | `{start?:0,limit?:100,query?:""}` → `{entries,total,last_book}`；仅返回在书架中的条目，按最近更新时间排序，筛选后分页，limit 最多 100 |
+| `library.lookup` | `{source,book_id}` → `{entry:Entry或null}`；通过来源类型及来源书籍 ID 核对某本书是否在书架，仅读本地索引 |
 | `library.import` | `{path:<用户选择的绝对路径>,encoding?:"auto"}` → `{job,status:"pending"}`；一次一个导入任务 |
 | `import.status` | `{job}` → pending / cancelled / failed（error为错误码）/ complete（result含book、duplicate、warnings） |
 | `import.cancel` | `{}` → `{}`；请求取消，尚未提交的内容不进入书库 |
@@ -42,6 +43,8 @@ API v1，JSON Lines私有持久会话。请求`{version:1,id:"...",method:"...",
 | `preferences.set` | 完整偏好对象 → 已保存对象；字号14–36，行距1.3–2.5，宽度320–1000 |
 
 导入解析在工作线程执行，查询接口不等待整个解析。完成状态读回才进行当前文件的有序提交；挂起会丢弃未提交结果。多文件队列归客户端，离页取消剩余队列；取消不撤销已经完成的导入。服务退出时请求取消，不派生任务。
+
+`library_paging` 表示书架和浏览记录支持可选的 `query`，匹配书名子串，去除首尾空白并忽略大小写，最多 200 个字符；`total` 为筛选后总数。该能力也包含 `library.lookup`，可单本核对书架状态。
 
 ## 在线搜索
 
