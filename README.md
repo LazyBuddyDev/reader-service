@@ -17,3 +17,13 @@ powershell -NoProfile -File scripts/package.ps1 -Destination <绝对包暂存根
 打包输出`<暂存根目录>/reader/0.1.16/`完整包及`target/packages/reader-0.1.16.zip`，包含精确依赖对应的许可文件。已存在的不可变包不覆盖，准备失败的`.pending`目录需核对后清理。测试临时数据在`tmp/`；源码不应作为构建缓存删除。
 
 启动前必须设置独立持久目录`LAZYBUDDY_DATA_DIR`，API见[模块API](docs/module-api.md)。协议使用私有stdin/stdout，每行一个JSON；服务不输出日志；只有显式搜索、打开在线详情或准备章节时请求相应的固定官方HTTPS端点。宿主拥有服务进程树与生命周期。
+
+## 实现入口
+
+| 职责 | 入口 |
+| --- | --- |
+| JSON Lines、业务派发和书库 | [main.rs](src/main.rs)、[lib.rs](src/lib.rs)、[model.rs](src/model.rs) |
+| 导入、解析和任务取消 | [parse.rs](src/parse.rs)、[job.rs](src/job.rs) |
+| 在线搜索、目录和正文 | [online.rs](src/online.rs)、[body.rs](src/body.rs)、[midu.rs](src/midu.rs) |
+| App 辅助程序与许可 | [main.rs](helpers/fanqie/src/main.rs)、[README.md](helpers/fanqie/README.md)、[README.md](licenses/README.md) |
+| 定向验证与打包 | [reader.rs](tests/reader.rs)、[module.json](module.json)、[package.ps1](scripts/package.ps1) |

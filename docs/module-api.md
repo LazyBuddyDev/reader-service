@@ -25,7 +25,7 @@ API v1，JSON Lines私有持久会话。请求`{version:1,id:"...",method:"...",
 
 | 方法 | 参数与结果 |
 | --- | --- |
-| `health` | `{}` → service、api_version、当前能力列表及`sources:["fanqie","qimao"]`、`source_channels:{fanqie:"app",qimao:"app"}` |
+| `health` | `{}` → service、api_version、当前能力列表及`sources:["fanqie","qimao","midu","shuqi_app"]`、`source_channels:{fanqie:"app",qimao:"app",midu:"app",shuqi_app:"app"}` |
 | `library.list` | `{start?:0,limit?:100}` → `{entries,total,last_book}`；仅返回在书架中的条目，过滤后分页，limit最多100 |
 | `library.import` | `{path:<用户选择的绝对路径>,encoding?:"auto"}` → `{job,status:"pending"}`；一次一个导入任务 |
 | `import.status` | `{job}` → pending / cancelled / failed（error为错误码）/ complete（result含book、duplicate、warnings） |
@@ -108,7 +108,7 @@ App目录的书籍ID、唯一章节ID、chapter_sort顺序、声明总章数分�
 
 固定HTTPS端点复用NativeTls、Windows系统可信证书链、环境及系统代理；连接8秒、单读5秒、每次请求全局15秒、网络响应4MiB。解码正文最多1MiB、4096段，沿用服务正文解析边界。一次详情最多顺序请求详情和目录；只有用户明确打开章节才取正文，不预加载。所有来源共用一个实际在途任务，取消会终止所属辅助程序Job，迟到结果不入缓存；挂起、隐藏或恢复不自行换端/重试。
 
-协议来源为GPLv3的[7mao-novel-downloader v3.0.0 public.py](https://github.com/shing-yu/7mao-novel-downloader/blob/v3.0.0/src/public.py)，固定源码blob ab5175d2f07c896d15ec3d0b9221760b1e035032。适配放在独立GPL程序，主服务仍MIT，复用现有LuaJIT/AES/Base64，无新依赖；不使用后续私有核心或SSLA源码。完整包包含helper0.1.2对应源码与全部许可。
+协议来源为GPLv3的[7mao-novel-downloader v3.0.0 public.py](https://github.com/shing-yu/7mao-novel-downloader/blob/v3.0.0/src/public.py)，固定源码blob ab5175d2f07c896d15ec3d0b9221760b1e035032。适配放在独立GPL程序，主服务仍MIT，复用现有LuaJIT/AES/Base64，无新依赖；不使用后续私有核心或SSLA源码。七猫适配自 helper 0.1.2 引入，当前对应源码包与许可见[按需在线正文](#按需在线正文)。
 
 定向检查：主服务`cargo test --locked --lib online`，辅助程序`cargo test --locked`。完整0.1.14包已验证两本书的App搜索及第二页：760章作品的第1/381/760章、3055章《一剑独尊》的第1/1528/3054章与末尾新书公告均返回可读正文；书架/位置重启恢复、取消隔离和正文不落盘通过。前者第381/760章在网页受限而App可读，不能将网页限制解释为App付费；这些是正常免费App链路的分布抽样，未逐章下载或承诺未来接口不变。
 
@@ -176,7 +176,7 @@ EPUB按spine阅读，使用EPUB3导航或EPUB2 NCX标题。只读取受控归档
 
 完整0.1.9包在独立数据目录下验证《惊鸿》4423章入架后首章101块、第11章124块、分块/章内查找、同一身份和密钥的进程重启复用、位置恢复、旧正文版本拒绝及无正文文件落盘。单测另覆盖取消后不接受迟到正文、缓存上限和Job退出；界面样例覆盖加入后阅读、失败保留、设置切换及迟到隔离。真实服务、样例界面、实机联合验收分开报告，不外推全书、账号或长期稳定性。
 
-模块包含辅助程序对应源码`sources/fanqie-helper-0.1.2.zip`及精确依赖许可；MPL依赖同时携带已发布的源码包。许可遗漏的补充来源见根`licenses/README.md`及辅助程序README，构建不从未固定分支下载代码。正式发布仍须按独立发布授权执行。
+模块包含辅助程序对应源码`sources/fanqie-helper-0.1.3.zip`及精确依赖许可；MPL依赖同时携带已发布的源码包。许可遗漏的补充来源见根`licenses/README.md`及辅助程序README，构建不从未固定分支下载代码。正式发布仍须按独立发布授权执行。
 
 ## 书架状态与直接阅读
 
