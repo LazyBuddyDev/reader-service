@@ -21,7 +21,7 @@ fn main() {
         let reply = match &mut engine {
             Ok(engine) => reader_service::handle(engine, request),
             Err(code) => {
-                serde_json::json!({"version":1,"id":request["id"],"ok":false,"error":{"code":code}})
+                serde_json::json!({"version":1,"id":request["id"],"ok":false,"error":{"code":code,"diagnostic":reader_service::model::diagnostic(code,"startup","main")}})
             }
         };
         if serde_json::to_writer(&mut output, &reply).is_err()

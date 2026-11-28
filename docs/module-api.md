@@ -2,6 +2,8 @@
 
 API v1，JSON Lines私有持久会话。请求`{version:1,id:"...",method:"...",args:{...}}`；成功返回`{version:1,id,ok:true,data}`，失败返回`{version:1,id,ok:false,error:{code}}`。请求最大64KiB；不返回本机文件完整路径、正文诊断或原始异常。stdout只含协议。
 
+失败响应的`error.diagnostic`及导入、在线任务`status:failed`的`diagnostic`提供脱敏诊断：`event`、`stage`、`exception_type`和`stack:[{file,function,line}]`。`stack_origin:error_boundary`明确表示错误被观察/返回的位置，不是底层异常原始堆栈；当前字符串错误契约不保留底层异常对象。帧只含源码文件名、固定函数名和行号，不含本机目录、参数、正文或原始异常文本。服务不写日志，由宿主筛选并落盘。启动失败同样在后续协议请求中返回诊断。
+
 ## 来源接入与验收规范
 
 - 同一平台的网页端、App端及其他阅读端分别核对免费范围、身份要求、完整目录和章节权限；网页端不全书免费而App端全书免费时，应验证并采用正常可用的免费App链路，不能用网页VIP、试读或登录标记判断App端权限，也不能用App免费宣传推定某个网页接口可读全书。

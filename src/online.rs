@@ -107,7 +107,9 @@ impl Search {
         }
         match self.result.as_ref().unwrap() {
             Ok(result) => json!({"status":"complete","result":result}),
-            Err(code) => json!({"status":"failed","error":code}),
+            Err(code) => {
+                json!({"status":"failed","error":code,"diagnostic":crate::model::diagnostic(code,"online_worker","Search::status")})
+            }
         }
     }
 }
@@ -327,6 +329,23 @@ fn decode(bytes: &[u8], cursor: u64) -> Result<Value> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn failed_worker_returns_safe_diagnostic() {
+        let mut search = super::Search::worker(1, |_| Err("source_timeout"));
+        for _ in 0..1000 {
+            let status = search.status();
+            if status["status"] == "pending" {
+                std::thread::sleep(std::time::Duration::from_millis(2));
+                continue;
+            }
+            assert_eq!(status["error"], "source_timeout");
+            assert_eq!(status["diagnostic"]["stage"], "online_worker");
+            assert_eq!(status["diagnostic"]["stack_origin"], "error_boundary");
+            return;
+        }
+        panic!("worker timeout");
+    }
+
     use super::*;
     #[test]
     fn same_book_ids_from_different_sources_keep_shelves_and_positions_separate() {

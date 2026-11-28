@@ -2,6 +2,20 @@ use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, fs, io::Write, path::Path};
 
 pub type Result<T> = std::result::Result<T, &'static str>;
+/// This frame identifies where a string error is observed, not its original stack.
+#[track_caller]
+pub fn diagnostic(code: &str, stage: &str, function: &str) -> serde_json::Value {
+    let location = std::panic::Location::caller();
+    let file = location
+        .file()
+        .rsplit(['/', '\\'])
+        .next()
+        .unwrap_or("unknown");
+    serde_json::json!({"event":"reader_operation_failed","stage":stage,
+        "exception_type":code,"stack_origin":"error_boundary",
+        "stack":[{"file":file,"function":function,"line":location.line()}]})
+}
+
 pub const MAX_FILE: u64 = 32 * 1024 * 1024;
 pub const MAX_EXPANDED: u64 = 128 * 1024 * 1024;
 pub const PAGE_BLOCKS: usize = 96;

@@ -550,7 +550,9 @@ impl Engine {
                             Ok(Ok(parsed)) => {
                                 Ok(json!({"status":"complete","result":self.import(parsed,true)?}))
                             }
-                            Ok(Err(code)) => Ok(json!({"status":"failed","error":code})),
+                            Ok(Err(code)) => Ok(
+                                json!({"status":"failed","error":code,"diagnostic":diagnostic(code,"import_worker","Engine::call")}),
+                            ),
                             Err(_) => Err("import_worker_failed"),
                         }
                     }
@@ -753,6 +755,8 @@ pub fn handle(engine: &mut Engine, request: Value) -> Value {
     };
     match result {
         Ok(data) => json!({"version":1,"id":id,"ok":true,"data":data}),
-        Err(code) => json!({"version":1,"id":id,"ok":false,"error":{"code":code}}),
+        Err(code) => {
+            json!({"version":1,"id":id,"ok":false,"error":{"code":code,"diagnostic":diagnostic(code,"request","handle")}})
+        }
     }
 }

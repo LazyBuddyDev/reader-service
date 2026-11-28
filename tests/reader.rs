@@ -382,3 +382,69 @@ fn old_positions_seed_history_once_without_reappearing_after_trimming() {
     let mut engine = Engine::open(data).unwrap();
     assert_eq!(engine.call("history.list", json!({})).unwrap()["total"], 0);
 }
+
+#[test]
+fn failed_requests_and_imports_include_safe_boundary_diagnostics() {
+    let fixture = Fixture::new();
+    let mut engine = Engine::open(fixture.0.join("data")).unwrap();
+    let response = reader_service::handle(
+        &mut engine,
+        json!({"version":1,"id":"1","method":"unknown","args":{}}),
+    );
+    assert_eq!(
+        response["error"]["diagnostic"]["stack_origin"],
+        "error_boundary"
+    );
+    assert_eq!(
+        response["error"]["diagnostic"]["stack"][0]["file"],
+        "lib.rs"
+    );
+    let job = engine
+        .call(
+            "library.import",
+            json!({"path":fixture.0.join("private-missing.txt")}),
+        )
+        .unwrap()["job"]
+        .clone();
+    for _ in 0..1000 {
+        let status = engine.call("import.status", json!({"job":job})).unwrap();
+        if status["status"] == "pending" {
+            std::thread::sleep(std::time::Duration::from_millis(2));
+            continue;
+        }
+        assert_eq!(status["status"], "failed");
+        assert_eq!(status["diagnostic"]["stage"], "import_worker");
+        assert!(!status.to_string().contains("private-missing"));
+        return;
+    }
+    panic!("import timeout");
+}
+
+#[test]
+fn startup_failure_returns_diagnostic_without_data_paths() {
+    use std::process::{Command, Stdio};
+    let fixture = Fixture::new();
+    let root = fixture.0.join("private-data-file");
+    fs::write(&root, b"occupied").unwrap();
+    let mut child = Command::new(env!("CARGO_BIN_EXE_reader-service"))
+        .env("LAZYBUDDY_DATA_DIR", root)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(b"{\"version\":1,\"id\":\"1\",\"method\":\"health\"}\n")
+        .unwrap();
+    let output = child.wait_with_output().unwrap();
+    let reply: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(reply["error"]["code"], "data_directory_failed");
+    assert_eq!(reply["error"]["diagnostic"]["stage"], "startup");
+    assert!(
+        !String::from_utf8(output.stdout)
+            .unwrap()
+            .contains("private-data-file")
+    );
+}
